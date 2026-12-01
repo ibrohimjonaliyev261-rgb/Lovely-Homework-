@@ -1,5 +1,5 @@
-// Service Worker for Lovely Homework! PWA
-const CACHE_NAME = 'lovely-homework-v1.1.0';
+// Service Worker for Lovely Homework! PWA (Network-First so updates appear immediately)
+const CACHE_NAME = 'lovely-homework-v2.0.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -50,21 +50,19 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (!url.protocol.startsWith('http')) return;
 
+  // Network-first strategy so mobile browsers and Telegram Mini App always get the latest version
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, networkResponse);
-            });
-          }
-        }).catch(() => {});
-        return cachedResponse;
+    fetch(event.request).then((networkResponse) => {
+      if (networkResponse && networkResponse.status === 200) {
+        const copy = networkResponse.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(event.request, copy);
+        });
       }
-      return fetch(event.request).then((networkResponse) => {
-        return networkResponse;
-      }).catch(() => {
+      return networkResponse;
+    }).catch(() => {
+      return caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
+        if (cachedResponse) return cachedResponse;
         if (event.request.headers.get('accept')?.includes('text/html')) {
           return caches.match('./index.html');
         }

@@ -134,6 +134,9 @@ class StudentsModule {
                           </div>
                         </div>
                         <div class="st-row-actions">
+                          <button class="btn btn-sm btn-link copy-invite-link-btn" data-id="${st.id}" title="${window.i18n.get('copyInviteLink')}">
+                            🔗
+                          </button>
                           <button class="btn btn-sm btn-link copy-one-btn" data-info="${this.escape(st.firstName)} ${this.escape(st.lastName)} | Username: ${st.username} | Password: ${st.password || '12345'}" title="Copy Login Info">
                             📋
                           </button>
@@ -227,6 +230,9 @@ class StudentsModule {
                   </td>
                   <td style="text-align:right;">
                     <div style="display:inline-flex; gap:0.35rem; align-items:center;">
+                      <button class="btn btn-sm btn-outline-primary copy-invite-link-btn" data-id="${st.id}" title="${window.i18n.get('copyInviteLink')}">
+                        🔗
+                      </button>
                       <button class="btn btn-sm btn-outline-primary copy-one-btn" data-info="${this.escape(st.firstName)} ${this.escape(st.lastName)} | Username: ${st.username} | Password: ${st.password || '12345'}" title="Copy">
                         📋
                       </button>
@@ -348,6 +354,34 @@ class StudentsModule {
         const studentId = btn.getAttribute('data-id');
         const currentGroupId = btn.getAttribute('data-current-group');
         this.showRemoveStudentModal(studentId, currentGroupId);
+      });
+    });
+
+    // Copy student login invite link (contains ?join= payload so account works on student's phone)
+    this.container.querySelectorAll('.copy-invite-link-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const studentId = btn.getAttribute('data-id');
+        const st = allStudents.find(s => s.id === studentId);
+        if (!st) return;
+        const grp = allGroups.find(g => g.id === st.groupId);
+        const payload = {
+          student: {
+            id: st.id,
+            firstName: st.firstName,
+            lastName: st.lastName,
+            username: st.username,
+            password: st.password || '12345',
+            groupId: st.groupId || null,
+            level: st.level || 'Beginner'
+          },
+          group: grp ? { id: grp.id, name: grp.name, level: grp.level } : null
+        };
+        const token = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+        const baseUrl = window.location.origin + window.location.pathname;
+        const inviteUrl = `${baseUrl}?join=${encodeURIComponent(token)}`;
+        navigator.clipboard.writeText(inviteUrl).then(() => {
+          window.showToast(window.i18n.get('inviteLinkCopied'));
+        });
       });
     });
 

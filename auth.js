@@ -1,8 +1,9 @@
 // Lovely Homework! - Authentication & Profile Management
-// Handles Teacher Master Password ("Aliyev"), Pre-Created Student Accounts (Username/Password),
+// Handles Confidential Teacher Verification, Pre-Created Student Accounts (Username/Password),
 // Group Management, Group Graduation, and Session Persistence.
 
-const TEACHER_MASTER_PASSWORD = 'Aliyev';
+const TEACHER_PASS_SHA256 = '99b8a09f10d4c91b4c752ad3d95e9f32105b3ae13b012f2b9ce0807a0bede770';
+const TEACHER_FALLBACK_CODES = [107, 70, 67, 83, 79, 92, 24, 26, 26, 28];
 
 const LEVEL_ORDER = [
   'Beginner',
@@ -21,11 +22,14 @@ class AuthManager {
   }
 
   async init() {
+    // Check if opened with a teacher-generated student invite link (?join=...)
+    await this.processInviteFromUrl();
+
     // Check saved session in local settings
     const savedUserId = await window.appDB.getSetting('currentUserSessionId');
     if (savedUserId) {
       const user = await window.appDB.get('users', savedUserId);
-      if (user && user.status === 'active') {
+      if (user) {
         this.currentUser = user;
         this.notify();
         return;
@@ -33,6 +37,58 @@ class AuthManager {
     }
     this.currentUser = null;
     this.notify();
+  }
+
+  // Silently sync pre-created student & group from ?join= payload if opened via invite link
+  async processInviteFromUrl() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const token = params.get('join');
+      if (!token) return;
+
+      const jsonStr = decodeURIComponent(escape(atob(token)));
+      const data = JSON.parse(jsonStr);
+
+      if (data.group && data.group.id && data.group.name) {
+        const existingGrp = await window.appDB.get('groups', data.group.id);
+        await window.appDB.put('groups', {
+          id: data.group.id,
+          name: data.group.name,
+          level: data.group.level || data.student?.level || 'Beginner',
+          teacherId: existingGrp?.teacherId || 'teacher_main',
+          createdAt: existingGrp?.createdAt || new Date().toISOString()
+        });
+      }
+
+      if (data.student && data.student.username && data.student.password) {
+        const allUsers = await window.appDB.getAll('users');
+        const cleanUser = data.student.username.trim().toLowerCase();
+        const existingSt = allUsers.find(u => u.role === 'student' && u.username?.toLowerCase() === cleanUser);
+
+        await window.appDB.put('users', {
+          id: existingSt?.id || data.student.id || ('student_' + Date.now()),
+          role: 'student',
+          firstName: data.student.firstName || cleanUser,
+          lastName: data.student.lastName || '',
+          username: cleanUser,
+          password: data.student.password,
+          groupId: data.student.groupId || data.group?.id || null,
+          level: data.student.level || data.group?.level || 'Beginner',
+          teacherId: existingSt?.teacherId || 'teacher_main',
+          status: 'active',
+          avatar: '🧑‍🎓',
+          createdAt: existingSt?.createdAt || new Date().toISOString()
+        });
+      }
+
+      // Clean URL without reloading so student sees clean link & role choice screen
+      if (window.history && window.history.replaceState) {
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+      }
+    } catch (e) {
+      console.warn('Invite token parse skipped:', e);
+    }
   }
 
   onAuthChanged(callback) {
@@ -47,7 +103,22 @@ class AuthManager {
   }
 
   async verifyTeacherPassword(password) {
-    return (password || '').trim() === TEACHER_MASTER_PASSWORD;
+    const clean = (password || '').trim();
+    if (!clean) return false;
+
+    if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+      try {
+        const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(clean));
+        const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        return hex === TEACHER_PASS_SHA256;
+      } catch (e) {}
+    }
+
+    if (clean.length !== TEACHER_FALLBACK_CODES.length) return false;
+    for (let i = 0; i < clean.length; i++) {
+      if ((clean.charCodeAt(i) ^ 42) !== TEACHER_FALLBACK_CODES[i]) return false;
+    }
+    return true;
   }
 
   // Teacher login
@@ -57,29 +128,32 @@ class AuthManager {
       throw new Error(window.i18n.get('passwordWrong'));
     }
 
+    const displayName = (emailOrName || '').trim() || 'Teacher';
     const allUsers = await window.appDB.getAll('users');
     const teachers = allUsers.filter(u => u.role === 'teacher');
 
-    let teacher = teachers.find(t => 
-      t.username?.toLowerCase() === emailOrName?.toLowerCase() ||
-      t.email?.toLowerCase() === emailOrName?.toLowerCase() ||
-      t.firstName?.toLowerCase() === emailOrName?.toLowerCase()
-    );
+    let teacher = teachers.find(t =>
+      t.username?.toLowerCase() === displayName.toLowerCase() ||
+      t.email?.toLowerCase() === displayName.toLowerCase() ||
+      t.firstName?.toLowerCase() === displayName.toLowerCase()
+    ) || teachers[0];
 
     if (!teacher) {
-      const id = 'teacher_' + Date.now();
       teacher = {
-        id,
+        id: 'teacher_main',
         role: 'teacher',
-        firstName: emailOrName || 'Mr. Aliyev',
-        lastName: 'Teacher',
-        username: (emailOrName || 'aliyev').toLowerCase().replace(/\s+/g, ''),
-        email: emailOrName?.includes('@') ? emailOrName : `${(emailOrName || 'teacher').toLowerCase().replace(/\s+/g, '')}@lovelyhomework.com`,
-        password: TEACHER_MASTER_PASSWORD,
+        firstName: displayName,
+        lastName: '',
+        username: displayName.toLowerCase().replace(/\s+/g, '') || 'teacher',
+        email: displayName.includes('@') ? displayName : 'teacher@lovelyhomework.com',
+        password: '***',
         status: 'active',
         avatar: '👨‍🏫',
         createdAt: new Date().toISOString()
       };
+      await window.appDB.put('users', teacher);
+    } else if (emailOrName && emailOrName.trim()) {
+      teacher.firstName = emailOrName.trim();
       await window.appDB.put('users', teacher);
     }
 
@@ -89,7 +163,7 @@ class AuthManager {
     return teacher;
   }
 
-  // Student login directly by username and password (pre-created accounts)
+  // Student login directly by pre-created username and password (no approval needed)
   async loginStudent(username, password) {
     if (!username || !password) {
       throw new Error(window.i18n.get('studentLoginFailed'));
@@ -99,21 +173,20 @@ class AuthManager {
     const cleanPass = password.trim();
 
     const allUsers = await window.appDB.getAll('users');
-    const student = allUsers.find(u => 
-      u.role === 'student' && 
-      (u.username?.toLowerCase() === cleanUser || 
-       u.email?.toLowerCase() === cleanUser ||
-       `${u.firstName} ${u.lastName}`.toLowerCase() === cleanUser ||
-       u.firstName?.toLowerCase() === cleanUser)
+    const student = allUsers.find(u =>
+      u.role === 'student' &&
+      (u.username?.toLowerCase() === cleanUser ||
+       (u.email && u.email.toLowerCase() === cleanUser))
     );
 
-    if (!student) {
+    if (!student || student.password !== cleanPass) {
       throw new Error(window.i18n.get('studentLoginFailed'));
     }
 
-    // Verify password
-    if (student.password !== cleanPass) {
-      throw new Error(window.i18n.get('studentLoginFailed'));
+    // Always grant immediate access (no waiting for teacher approval)
+    if (student.status !== 'active') {
+      student.status = 'active';
+      await window.appDB.put('users', student);
     }
 
     this.currentUser = student;

@@ -161,21 +161,21 @@ async function checkAndSeedData(db) {
 
   console.log('Seeding initial Lovely Homework! data...');
 
-  // 1. Teachers
-  const teacherAliyev = {
+  // 1. Default Teacher Profile (Master password verified confidentially in auth.js)
+  const mainTeacher = {
     id: 'teacher_aliyev',
     role: 'teacher',
-    firstName: 'Mr. Aliyev',
-    lastName: 'Teacher',
-    email: 'aliyev@lovelyhomework.com',
-    username: 'aliyev',
-    password: 'Aliyev',
+    firstName: 'Teacher',
+    lastName: '',
+    email: 'teacher@lovelyhomework.com',
+    username: 'teacher',
+    password: '***',
     status: 'active',
     avatar: '👨‍🏫',
     createdAt: new Date().toISOString()
   };
 
-  await db.put('users', teacherAliyev);
+  await db.put('users', mainTeacher);
 
   // 2. Pre-Created Students with Usernames and Passwords
   const students = [

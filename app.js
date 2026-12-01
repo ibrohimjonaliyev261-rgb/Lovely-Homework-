@@ -77,7 +77,7 @@ class App {
     }
   }
 
-  // Welcome Screen: "Are you . . . ?"
+  // Welcome Screen: "Are you . . . ?" -> 1) Student, 2) Teacher
   renderLandingScreen() {
     const container = document.getElementById('landing-container');
     if (!container) return;
@@ -92,33 +92,28 @@ class App {
 
         <div class="welcome-question-card">
           <h2 class="question-title">${window.i18n.get('areYou')}</h2>
-          <p class="question-subtitle">${window.i18n.get('selectRole') || 'Select your role to get started:'}</p>
+          <p class="question-subtitle">${window.i18n.get('selectRole') || 'Choose your role:'}</p>
 
           <div class="role-cards-grid">
-            <!-- Option 1: Teacher -->
-            <button class="role-choice-card" id="choose-teacher-btn">
-              <div class="role-icon">👨‍🏫</div>
-              <div class="role-details">
-                <h3>${window.i18n.get('teacher')}</h3>
-                <p>Manage groups, assign homework, check photo submissions</p>
-              </div>
-              <div class="role-arrow">➜</div>
-            </button>
-
-            <!-- Option 2: Student -->
+            <!-- Option 1: Student -->
             <button class="role-choice-card" id="choose-student-btn">
               <div class="role-icon">🧑‍🎓</div>
               <div class="role-details">
                 <h3>${window.i18n.get('student')}</h3>
-                <p>${window.i18n.get('studentLogin')}: Log in with your pre-assigned username</p>
+                <p>${window.i18n.get('studentCardDesc')}</p>
               </div>
               <div class="role-arrow">➜</div>
             </button>
-          </div>
 
-          <div class="welcome-quick-login">
-            <span class="text-xs text-gray">Fast login with pre-assigned profile?</span>
-            <button id="quick-login-toggle-btn" class="btn btn-sm btn-link">⚡ Quick Profile Select</button>
+            <!-- Option 2: Teacher -->
+            <button class="role-choice-card" id="choose-teacher-btn">
+              <div class="role-icon">👨‍🏫</div>
+              <div class="role-details">
+                <h3>${window.i18n.get('teacher')}</h3>
+                <p>${window.i18n.get('teacherCardDesc')}</p>
+              </div>
+              <div class="role-arrow">➜</div>
+            </button>
           </div>
         </div>
 
@@ -141,16 +136,12 @@ class App {
     `;
 
     // Event listeners
-    container.querySelector('#choose-teacher-btn').addEventListener('click', () => {
-      this.showTeacherPasswordModal();
-    });
-
     container.querySelector('#choose-student-btn').addEventListener('click', () => {
       this.showStudentLoginModal();
     });
 
-    container.querySelector('#quick-login-toggle-btn').addEventListener('click', () => {
-      this.showQuickLoginModal();
+    container.querySelector('#choose-teacher-btn').addEventListener('click', () => {
+      this.showTeacherPasswordModal();
     });
 
     container.querySelector('#landing-lang-select').addEventListener('change', (e) => {
@@ -164,7 +155,7 @@ class App {
     });
   }
 
-  // Teacher Password Modal: Must enter master password "Aliyev"
+  // Teacher Password Modal: Strictly confidential verification
   showTeacherPasswordModal() {
     const modalId = 'teacher-password-modal';
     let modal = document.getElementById(modalId);
@@ -179,22 +170,22 @@ class App {
           </div>
           <form id="teacher-password-form" class="modal-body">
             <p class="text-sm text-gray mb-3">
-              Enter the teacher master password to access your teacher dashboard:
+              ${window.i18n.get('teacherConfirmPrompt')}
             </p>
 
             <div class="form-group">
-              <label>${window.i18n.get('nameLabel')}</label>
-              <input type="text" id="teacher-name-input" class="form-control" value="Mr. Aliyev" placeholder="Teacher name" required/>
+              <label>${window.i18n.get('teacherNameOptional')}</label>
+              <input type="text" id="teacher-name-input" class="form-control" placeholder="Teacher" autocomplete="off"/>
             </div>
 
             <div class="form-group">
               <label>${window.i18n.get('enterPassword')} *</label>
-              <input type="password" id="teacher-pass-input" class="form-control" placeholder="••••••••" autofocus required/>
+              <input type="password" id="teacher-pass-input" class="form-control" placeholder="••••••••" autocomplete="current-password" autofocus required/>
             </div>
 
             <div id="teacher-login-error" class="error-msg hidden" style="color:var(--primary-red); font-size:0.85rem; margin-top:0.5rem; font-weight:600;"></div>
 
-            <div class="modal-footer">
+            <div class="modal-footer mt-4">
               <button type="button" class="btn btn-secondary modal-close-btn">${window.i18n.get('cancel')}</button>
               <button type="submit" class="btn btn-primary">${window.i18n.get('loginBtn')}</button>
             </div>
@@ -215,9 +206,9 @@ class App {
       const errorDiv = modal.querySelector('#teacher-login-error');
 
       try {
-        await window.authManager.loginTeacher(name, pass);
+        const teacher = await window.authManager.loginTeacher(name, pass);
         modal.remove();
-        window.showToast(`${window.i18n.get('welcomeBack')}, ${name}! 👨‍🏫`);
+        window.showToast(`${window.i18n.get('welcomeBack')}, ${teacher.firstName}! 👨‍🏫`);
       } catch (err) {
         errorDiv.textContent = err.message || window.i18n.get('passwordWrong');
         errorDiv.classList.remove('hidden');
@@ -225,67 +216,39 @@ class App {
     });
   }
 
-  // Student Direct Login Modal (Pre-Created Accounts)
-  // Students simply log in with their pre-assigned username and password
-  async showStudentLoginModal(prefilledUsername = '') {
+  // Student Direct Login Modal (Teacher Pre-Created Accounts Only - No Self-Registration, No Approval Wait)
+  showStudentLoginModal() {
     const modalId = 'student-login-modal';
     let modal = document.getElementById(modalId);
     if (modal) modal.remove();
 
-    const allUsers = await window.appDB.getAll('users');
-    const allGroups = await window.appDB.getAll('groups');
-    const students = allUsers.filter(u => u.role === 'student');
-
     const html = `
       <div id="${modalId}" class="modal-overlay">
-        <div class="modal-content modal-md">
+        <div class="modal-content modal-sm">
           <div class="modal-header">
             <h3>🧑‍🎓 ${window.i18n.get('studentLogin')}</h3>
             <button class="modal-close-btn">&times;</button>
           </div>
           <form id="student-login-form" class="modal-body">
             <p class="text-sm text-gray mb-3">
-              ${window.i18n.get('studentLoginDesc') || 'Please enter the username and password provided by your teacher.'}
+              ${window.i18n.get('studentLoginDesc')}
             </p>
 
             <div class="form-group">
               <label>${window.i18n.get('usernameLabel')} *</label>
               <input type="text" id="student-username-input" class="form-control" 
-                     placeholder="e.g. farid, leyla, or username" 
-                     value="${prefilledUsername}" 
+                     placeholder="${window.i18n.get('usernameLabel')}" 
                      autocomplete="username" required autofocus/>
             </div>
 
             <div class="form-group">
-              <label>${window.i18n.get('enterPassword')} *</label>
+              <label>${window.i18n.get('studentPasswordLabel')} *</label>
               <input type="password" id="student-pass-input" class="form-control" 
                      placeholder="••••••••" 
                      autocomplete="current-password" required/>
             </div>
 
             <div id="student-login-error" class="error-msg hidden" style="color:var(--primary-red); font-size:0.85rem; margin-top:0.5rem; font-weight:600;"></div>
-
-            <!-- Quick tap student list for convenience -->
-            ${students.length > 0 ? `
-              <div class="quick-student-chips-section mt-4 pt-3" style="border-top:1px dashed var(--border-color);">
-                <label class="text-xs font-bold block mb-2" style="color:var(--text-muted);">
-                  👇 Or tap your name from your group:
-                </label>
-                <div class="quick-student-chips-list" style="display:flex; flex-wrap:wrap; gap:0.4rem; max-height:130px; overflow-y:auto; padding:2px;">
-                  ${students.map(s => {
-                    const grp = allGroups.find(g => g.id === s.groupId);
-                    const grpName = grp ? grp.name : s.level;
-                    return `
-                      <button type="button" class="btn btn-sm btn-secondary chip-student-pick-btn" 
-                              data-username="${s.username || s.firstName?.toLowerCase()}"
-                              style="font-size:0.78rem; padding:3px 8px; border-radius:12px;">
-                        <span>🧑‍🎓</span> <strong>${s.firstName} ${s.lastName}</strong> (${grpName})
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-            ` : ''}
 
             <div class="modal-footer mt-4">
               <button type="button" class="btn btn-secondary modal-close-btn">${window.i18n.get('cancel')}</button>
@@ -303,17 +266,6 @@ class App {
 
     modal.querySelectorAll('.modal-close-btn').forEach(b => b.addEventListener('click', () => modal.remove()));
 
-    // Tap on student chip
-    modal.querySelectorAll('.chip-student-pick-btn').forEach(chip => {
-      chip.addEventListener('click', () => {
-        const u = chip.getAttribute('data-username');
-        const userInput = modal.querySelector('#student-username-input');
-        const passInput = modal.querySelector('#student-pass-input');
-        if (userInput) userInput.value = u;
-        if (passInput) passInput.focus();
-      });
-    });
-
     modal.querySelector('#student-login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = modal.querySelector('#student-username-input').value.trim();
@@ -329,83 +281,6 @@ class App {
         errorDiv.classList.remove('hidden');
       }
     });
-  }
-
-  // Quick Login modal for existing users
-  async showQuickLoginModal() {
-    const modalId = 'quick-login-modal';
-    let modal = document.getElementById(modalId);
-    if (modal) modal.remove();
-
-    const allUsers = await window.appDB.getAll('users');
-    const allGroups = await window.appDB.getAll('groups');
-    const teachers = allUsers.filter(u => u.role === 'teacher');
-    const students = allUsers.filter(u => u.role === 'student');
-
-    const html = `
-      <div id="${modalId}" class="modal-overlay">
-        <div class="modal-content modal-md">
-          <div class="modal-header">
-            <h3>⚡ Quick Account Selector</h3>
-            <button class="modal-close-btn">&times;</button>
-          </div>
-          <div class="modal-body">
-            <div class="quick-user-section">
-              <h4 class="font-bold text-red mb-2">👨‍🏫 Teachers:</h4>
-              <div class="quick-user-grid">
-                ${teachers.map(t => `
-                  <button class="quick-user-btn" data-id="${t.id}" data-role="teacher">
-                    <span class="user-avatar">${t.avatar || '👨‍🏫'}</span>
-                    <span class="user-name">${t.firstName} ${t.lastName}</span>
-                    <span class="text-xs text-gray">Teacher</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-
-            <div class="quick-user-section mt-4">
-              <h4 class="font-bold text-red mb-2">🧑‍🎓 Pre-Created Students:</h4>
-              <div class="quick-user-grid">
-                ${students.map(s => {
-                  const grp = allGroups.find(g => g.id === s.groupId);
-                  const grpLabel = grp ? `${grp.name} (${grp.level})` : s.level;
-                  return `
-                    <button class="quick-user-btn" data-id="${s.id}" data-role="student" data-username="${s.username}">
-                      <span class="user-avatar">${s.avatar || '🧑‍🎓'}</span>
-                      <span class="user-name">${s.firstName} ${s.lastName}</span>
-                      <span class="text-xs text-gray">${grpLabel}</span>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary modal-close-btn">${window.i18n.get('close')}</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    document.body.insertAdjacentHTML('beforeend', html);
-    modal = document.getElementById(modalId);
-
-    modal.querySelectorAll('.quick-user-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-id');
-        const role = btn.getAttribute('data-role');
-        const username = btn.getAttribute('data-username');
-        modal.remove();
-
-        if (role === 'teacher') {
-          this.showTeacherPasswordModal();
-        } else {
-          this.showStudentLoginModal(username);
-        }
-      });
-    });
-
-    modal.querySelectorAll('.modal-close-btn').forEach(b => b.addEventListener('click', () => modal.remove()));
   }
 
   // App Shell Navigation & Top Bar Rendering
@@ -574,31 +449,25 @@ class App {
           </div>
           <div class="modal-body">
             <div class="sync-status-card" style="background:var(--primary-red-light); padding:1rem; border-radius:var(--radius-md); border:1px solid var(--primary-red-border); margin-bottom:1.25rem;">
-              <h4 class="font-bold text-red" style="margin-bottom:0.35rem;">📡 Live Multi-Tab & Device Sync Active</h4>
+              <h4 class="font-bold text-red" style="margin-bottom:0.35rem;">📡 Local & Multi-Tab Storage Info</h4>
               <p class="text-sm">
-                Open another tab or window on this computer to test student registration in real-time — notifications and pending requests pop up automatically without refreshing!
+                This app runs directly on GitHub Pages using fast local browser storage (IndexedDB). Open tabs in the same browser sync instantly.
               </p>
             </div>
 
-            <h4 class="font-bold mb-2">🌐 How Cross-Device Cloud Sync Works on GitHub Pages:</h4>
-            <p class="text-sm text-gray mb-3">
-              Because GitHub Pages is a static host, when students register on their own phones or computers, their data connects via free Google Firebase Firestore so teachers and students worldwide share the same live classroom.
-            </p>
-
             ${isTeacher ? `
               <div class="test-sync-box" style="background:var(--bg-subtle); padding:1rem; border-radius:var(--radius-md); border:1px solid var(--border-color); margin-bottom:1rem;">
-                <label class="font-bold block mb-1">🧪 Test Instant Notification Alert:</label>
-                <p class="text-xs text-gray mb-2">Click below to simulate an instant incoming student registration request right now:</p>
-                <button type="button" id="trigger-test-notif-btn" class="btn btn-sm btn-primary">
-                  🔔 Simulate Student Registration Notification
-                </button>
+                <label class="font-bold block mb-1">🔗 Sharing Student Accounts Across Devices:</label>
+                <p class="text-xs text-gray mb-2">
+                  When you create a new student in <strong>Groups & Students</strong>, tap the <strong>🔗 Link</strong> button next to their name and send them that link together with their username and password. Opening the link loads their profile onto their phone so they can log in right away!
+                </p>
               </div>
             ` : ''}
 
             <div class="pwa-share-box">
-              <label class="font-bold block mb-1">📲 Share App Link with Students & Teachers:</label>
+              <label class="font-bold block mb-1">📲 Share App Link:</label>
               <div style="display:flex; gap:0.5rem;">
-                <input type="text" id="share-link-input" class="form-control" readonly value="${window.location.href}"/>
+                <input type="text" id="share-link-input" class="form-control" readonly value="${window.location.origin + window.location.pathname}"/>
                 <button type="button" id="copy-share-link-btn" class="btn btn-outline-primary">
                   📋 Copy
                 </button>
@@ -623,47 +492,6 @@ class App {
         input.select();
         navigator.clipboard.writeText(input.value);
         window.showToast('App link copied to clipboard! 📋');
-      });
-    }
-
-    const testBtn = modal.querySelector('#trigger-test-notif-btn');
-    if (testBtn) {
-      testBtn.addEventListener('click', async () => {
-        const studentName = 'Test Student ' + Math.floor(Math.random() * 100);
-        const testUser = {
-          id: 'test_student_' + Date.now(),
-          role: 'student',
-          firstName: studentName,
-          lastName: '(Online)',
-          email: 'test@student.com',
-          password: '123',
-          level: 'Elementary',
-          teacherId: window.authManager.currentUser.id,
-          status: 'pending',
-          avatar: '🧑‍🎓',
-          createdAt: new Date().toISOString()
-        };
-        await window.appDB.put('users', testUser);
-
-        const notif = {
-          id: 'notif_test_' + Date.now(),
-          recipientId: window.authManager.currentUser.id,
-          title: 'New Student Registration Pending 🔔',
-          message: `${studentName} requested to join Elementary level.`,
-          type: 'registration',
-          targetLevel: 'Elementary',
-          targetItemId: testUser.id,
-          isRead: false,
-          createdAt: new Date().toISOString()
-        };
-        await window.appDB.put('notifications', notif);
-
-        window.notifManager.broadcastChange('student_registration', { student: testUser, notif });
-        window.notifManager.update();
-        window.showToast(`🔔 Received real-time registration request from ${studentName}!`);
-        if (window.studentsModule && window.app.currentTab === 'students') {
-          window.studentsModule.render();
-        }
       });
     }
 

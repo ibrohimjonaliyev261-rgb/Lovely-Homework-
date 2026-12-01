@@ -35,8 +35,8 @@ Featuring a bold **Dominantly RED with clean WHITE accents** aesthetic, full **N
   - Selecting the new level automatically promotes and updates **all enrolled students** in that group at once!
 
 ### 3. 👨‍🏫 Teacher Secret Master Access
-- **Confidential Password**: Protected by the master password **`Aliyev`**.
-- Kept strictly secret with **zero password hints** shown anywhere in the interface.
+- **Confidential Password**: Protected by a private teacher password known only to authorized teachers.
+- Kept strictly confidential with **zero password hints** shown anywhere in the interface or documentation.
 
 ### 4. 📝 Homework Management
 - **Two Homework Types**:
@@ -140,33 +140,26 @@ Follow these exact steps to update your site on GitHub:
 
 ---
 
-## 🔑 Default Login Credentials
+## 🔑 Login Instructions
 
-### Teacher Account
-- Click **Teacher** on the welcome screen.
-- Password: **`Aliyev`** (secret master password).
+### 1) Student Login
+- Tap **1) Student** on the welcome screen.
+- Enter the **Username** and **Password** created by your teacher.
+- You will get immediate access to your assigned group (no approval waiting).
 
-### Default Pre-Created Student Accounts
-Each default student is pre-assigned to a group with password **`123`**:
-
-| Student Name | Username | Password | Group | Level |
-|---|---|---|---|---|
-| **Farid Mammadov** | `farid` | `123` | Elementary Group A | Elementary |
-| **Leyla Huseynova** | `leyla` | `123` | Elementary Group A | Elementary |
-| **Rashad Aliyev** | `rashad` | `123` | Elementary Group A | Elementary |
-| **Aysel Karimova** | `aysel` | `123` | Beginner Morning | Beginner |
-| **Elvin Guliyev** | `elvin` | `123` | Intermediate Fast-Track | Intermediate |
-| **Nigar Babayeva** | `nigar` | `123` | IELTS Champions | IELTS Standard |
+### 2) Teacher Access
+- Tap **2) Teacher** on the welcome screen.
+- Enter the confidential teacher password to unlock the Teacher Dashboard.
 
 ---
 
-## 💡 How to Use the New Teacher Roster & Groups
+## 💡 How to Use the Teacher Roster & Groups
 
-1. **Log in as Teacher** using password `Aliyev`.
-2. Go to the **"Students & Groups"** tab:
-   - Click **"Create Group"** to add a new group (e.g. *"Evening Elementary B"*, Level: *Elementary*).
+1. **Log in as Teacher** using the confidential teacher password.
+2. Go to the **"Groups & Students"** tab:
+   - Click **"Create Group"** to add a new group (e.g. *"118 Pre-Intermediate"*, Level: *Pre-intermediate*).
    - Click **"Add Student"** to add a new student with their name, username (e.g. `anvar`), password (e.g. `12345`), and assign them to the group.
-   - Click **"📋 Copy Credentials"** to quickly send login details to students.
-   - When the class finishes a level, click **"🎓 Graduate / Change Level"** on their group card to advance the entire group to the next level in one click!
+   - Click **"🔗"** next to a student to copy their personal Student Login Link (or **"📋"** to copy their username & password) and send it to them.
+   - When the class finishes a level, click **"🎓 Graduate / Promote Group"** on their group card to advance the entire group to the next level in one click!
 3. **For Students**:
-   - They open the link on their phone or PC, tap **Student**, enter their username and password, and instantly see their assignments!
+   - They open the link on their phone or PC, tap **1) Student**, enter their username and password, and instantly see their assignments!
